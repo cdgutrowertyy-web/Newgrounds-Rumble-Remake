@@ -1,0 +1,25 @@
+name: Decompile SWF
+on:
+  workflow_dispatch:
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Java and FFDec
+        run: |
+          sudo apt-get update && sudo apt-get install -y default-jre wget unzip
+          wget -q https://github.com
+          unzip -q ffdec_22.0.1.zip -d ffdec
+      - name: Export SWF resources
+        run: |
+          java -jar ffdec/ffdec.jar -export script,shape,sprite,sound,image ./decompiled 381115_NGRfinal-fancy.swf
+      - name: Commit files
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add decompiled/
+          git commit -m "Decompile Newgrounds Rumble SWF"
+          git push
