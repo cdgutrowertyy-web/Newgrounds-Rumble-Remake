@@ -1,0 +1,10 @@
+onClipEvent(load){
+   if(_root.preserveData.unlockSurvivalMode)
+   {
+      gotoAndStop(2);
+   }
+   else
+   {
+      gotoAndStop(1);
+   }
+}

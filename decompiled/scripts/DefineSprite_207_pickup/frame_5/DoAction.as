@@ -1,0 +1,1 @@
+standardWait = 60;

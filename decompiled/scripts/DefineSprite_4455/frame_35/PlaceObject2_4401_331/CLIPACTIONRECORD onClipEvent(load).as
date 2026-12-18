@@ -1,0 +1,11 @@
+onClipEvent(load){
+   this.id = 4;
+   if(_root.preserveData.lastVersusSetup.length > 0)
+   {
+      gotoAndStop(_root.preserveData.lastVersusSetup[11]);
+   }
+   else
+   {
+      gotoAndStop(2);
+   }
+}
