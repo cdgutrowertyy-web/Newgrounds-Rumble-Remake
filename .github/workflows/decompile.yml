@@ -13,8 +13,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update && sudo apt-get install -y default-jre unzip
-          gh release download -R jindrapetrik/jpexs-decompiler -p "ffdec_*.zip" -O ffdec.zip
-          unzip -q ffdec.zip -d ffdec
+          gh release download -R jindrapetrik/jpexs-decompiler -p "ffdec_*[0-9].zip"
+          unzip -q ffdec_*.zip -d ffdec
       - name: Export SWF resources
         run: |
           java -jar ffdec/ffdec.jar -export script,shape,sprite,sound,image ./decompiled 381115_NGRfinal-fancy.swf
@@ -25,4 +25,3 @@ jobs:
           git add decompiled/
           git commit -m "Decompile Newgrounds Rumble SWF"
           git push
-
