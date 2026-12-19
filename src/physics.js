@@ -1,6 +1,7 @@
 export const WORLD_HEIGHT = 540;
 export const GROUND_Y = 420;
 export const BLAST_MARGIN = 70;
+const SCHOOL_SCALE_WIDTH = 650;
 
 export function makeFighter(id, definition, x, facing, aiControlled = false) {
   return {
@@ -24,6 +25,8 @@ export function makeFighter(id, definition, x, facing, aiControlled = false) {
     attackHit: false,
     attackType: "",
     attackFacing: facing,
+    hitFacing: facing,
+    hitEffectTimer: 0,
     specialCooldown: 0,
     respawnTimer: 0,
     aiControlled,
@@ -31,11 +34,12 @@ export function makeFighter(id, definition, x, facing, aiControlled = false) {
 }
 
 export function getPlatforms(width) {
+  const scale = width / SCHOOL_SCALE_WIDTH;
   return [
-    { x: width * 0.06, y: GROUND_Y, width: width * 0.88, height: 18, ground: true },
-    { x: width * 0.18, y: 333, width: width * 0.22, height: 13 },
-    { x: width * 0.58, y: 284, width: width * 0.24, height: 13 },
-    { x: width * 0.40, y: 365, width: width * 0.20, height: 13 },
+    { x: 0, y: GROUND_Y, width: SCHOOL_SCALE_WIDTH * scale, height: 18, ground: true },
+    { x: 47 * scale, y: 304, width: 128 * scale, height: 13 },
+    { x: 29 * scale, y: 182, width: 253 * scale, height: 13 },
+    { x: 450 * scale, y: 189, width: 122 * scale, height: 13 },
   ];
 }
 
@@ -49,6 +53,7 @@ export function stepFighter(fighter, controls, platforms) {
   if (fighter.invulnerable > 0) fighter.invulnerable -= 1;
   if (fighter.hitstun > 0) fighter.hitstun -= 1;
   if (fighter.hitCooldown > 0) fighter.hitCooldown -= 1;
+  if (fighter.hitEffectTimer > 0) fighter.hitEffectTimer -= 1;
   if (fighter.attackCooldown > 0) fighter.attackCooldown -= 1;
   if (fighter.specialCooldown > 0) fighter.specialCooldown -= 1;
   if (fighter.attackTimer > 0) fighter.attackTimer -= 1;
@@ -102,6 +107,8 @@ export function applyDamage(target, source, amount, force, verticalForce) {
   target.grounded = false;
   target.hitstun = Math.min(42, 13 + Math.floor(target.damage / 5));
   target.hitCooldown = 11;
+  target.hitFacing = source.attackFacing;
+  target.hitEffectTimer = 12;
   target.invulnerable = 5;
   return true;
 }

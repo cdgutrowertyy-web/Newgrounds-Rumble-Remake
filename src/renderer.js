@@ -5,17 +5,15 @@ export class Renderer {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.assets = assets;
-    this.width = 960;
+    this.width = (WORLD_HEIGHT * 16) / 9;
     this.height = WORLD_HEIGHT;
     this.dpr = 1;
   }
 
   resize() {
-    const rect = this.canvas.getBoundingClientRect();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.max(1, Math.round(rect.width * this.dpr));
-    this.canvas.height = Math.max(1, Math.round(rect.height * this.dpr));
-    this.width = (rect.width / rect.height) * WORLD_HEIGHT;
+    this.canvas.width = Math.max(1, Math.round(this.canvas.clientWidth * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(this.canvas.clientHeight * this.dpr));
     return this.width;
   }
 
@@ -89,44 +87,91 @@ export class Renderer {
     if (fighter.invulnerable > 0 && Math.floor(fighter.invulnerable / 5) % 2 === 0) return;
 
     const context = this.context;
-    const sprite = this.assets.fighters[fighter.id];
+    const state = this.getFighterState(fighter);
+    const frames = this.assets.fighters[fighter.id][state];
+    const frameRate = state === "idle" ? 7 : state === "run" ? 11 : 15;
+    const sprite = frames[Math.floor(performance.now() / (1000 / frameRate)) % frames.length];
     const moving = fighter.grounded && Math.abs(fighter.vx) > 1;
-    const bob = moving ? Math.sin(performance.now() / 55) * 3 : 0;
-    const attackLean = fighter.attackTimer > 0 ? fighter.attackFacing * 8 : 0;
-    const drawHeight = fighter.id === "pico" ? 91 : 96;
+    const bob = moving ? Math.sin(performance.now() / 55) * 3 : Math.sin(performance.now() / 210) * 1.8;
+    const attackLean = fighter.attackTimer > 0 ? fighter.attackFacing * (state === "special" ? 3 : 8) : 0;
+    const drawHeight = fighter.id === "pico" ? 112 : 104;
     const drawWidth = drawHeight * (sprite.width / sprite.height);
+    const airborneTilt = fighter.grounded ? 0 : fighter.vy < 0 ? -0.08 : 0.12;
+    const hitTilt = fighter.hitstun > 0 ? fighter.hitFacing * 0.18 : 0;
+    const movementTilt = moving ? 0.07 : 0;
+    const attackTilt = state === "attack" ? 0.11 : 0;
 
     context.fillStyle = "#11131b70";
     context.beginPath();
-    context.ellipse(fighter.x, fighter.y - 1, 25, 6, 0, 0, Math.PI * 2);
+    context.ellipse(fighter.x, GROUND_Y - 1, 25, 6, 0, 0, Math.PI * 2);
     context.fill();
 
     context.save();
     context.translate(fighter.x + attackLean, fighter.y + bob);
     context.scale(fighter.facing, 1);
+    context.rotate(airborneTilt + hitTilt + movementTilt + attackTilt);
+    context.filter = fighter.hitEffectTimer > 7 ? "brightness(1.8)" : "none";
     context.drawImage(sprite, -drawWidth / 2, -drawHeight, drawWidth, drawHeight);
+    context.filter = "none";
 
-    if (fighter.attackTimer > 5 && fighter.attackTimer < 12) {
-      context.globalAlpha = 0.76;
-      context.strokeStyle = fighter.id === "pico" ? "#ffed9c" : "#b9edff";
-      context.lineWidth = 4;
-      context.beginPath();
-      context.arc(27, -49, fighter.attackType === "special" ? 36 : 25, -0.75, 0.8);
-      context.stroke();
+    if (state === "special" && fighter.attackTimer > 0) {
+      if (fighter.id === "pico") this.drawPicoWeapon(context);
+      context.globalAlpha = Math.min(1, fighter.attackTimer / 4);
+      context.shadowColor = "#ffd76a";
+      context.shadowBlur = 18;
+      const flash = this.assets.muzzleFlashes[Math.floor((10 - fighter.attackTimer) / 2) % this.assets.muzzleFlashes.length];
+      context.drawImage(flash, 30, -67, 38, 32);
     }
     context.restore();
+
+    if (fighter.hitEffectTimer > 0) this.drawHitEffect(fighter);
+  }
+
+  getFighterState(fighter) {
+    if (fighter.hitstun > 0) return "hurt";
+    if (fighter.attackTimer > 0) return fighter.attackType === "special" ? "special" : "attack";
+    if (!fighter.grounded) return fighter.vy < 0 ? "jump" : "fall";
+    return Math.abs(fighter.vx) > 1 ? "run" : "idle";
+  }
+
+  drawPicoWeapon(context) {
+    context.save();
+    context.fillStyle = "#30333b";
+    context.strokeStyle = "#f4d18c";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(20, -48);
+    context.lineTo(44, -48);
+    context.lineTo(44, -41);
+    context.lineTo(30, -41);
+    context.lineTo(28, -34);
+    context.lineTo(22, -35);
+    context.lineTo(24, -42);
+    context.lineTo(20, -43);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+
+  drawHitEffect(fighter) {
+    const frame = this.assets.hitSparks[Math.floor((12 - fighter.hitEffectTimer) / 2) % this.assets.hitSparks.length];
+    const size = 58;
+    this.context.save();
+    this.context.globalAlpha = Math.min(1, fighter.hitEffectTimer / 4);
+    this.context.drawImage(frame, fighter.x - size / 2, fighter.y - 64, size, size);
+    this.context.restore();
   }
 
   drawProjectiles(projectiles) {
     const context = this.context;
     for (const projectile of projectiles) {
       context.save();
+      context.translate(projectile.x, projectile.y);
+      context.scale(Math.sign(projectile.vx), 1);
       context.shadowColor = "#ffb43d";
-      context.shadowBlur = 16;
-      context.fillStyle = "#ffe08a";
-      context.beginPath();
-      context.ellipse(projectile.x, projectile.y, 13, 7, 0, 0, Math.PI * 2);
-      context.fill();
+      context.shadowBlur = 12;
+      context.drawImage(this.assets.projectile, -17, -8, 34, 16);
       context.restore();
     }
   }

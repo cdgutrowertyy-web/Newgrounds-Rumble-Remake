@@ -10,7 +10,7 @@ export const FIGHTERS = {
     specialDamage: 13,
     specialForce: 7.2,
     specialKind: "projectile",
-    sprite: new URL("../decompiled/sprites/DefineSprite_3811_characters/2.png", import.meta.url),
+    specialSpeed: 12,
   },
   hank: {
     name: "HANK",
@@ -22,17 +22,46 @@ export const FIGHTERS = {
     quickForce: 4.6,
     specialDamage: 15,
     specialForce: 8.2,
-    specialKind: "rush",
-    sprite: new URL("../decompiled/sprites/DefineSprite_3811_characters/11.png", import.meta.url),
+    specialKind: "projectile",
+    specialSpeed: 10,
+  },
+};
+
+const FIGHTER_ANIMATIONS = {
+  pico: {
+    idle: [1233, [1, 5, 9, 13, 17, 21, 25]],
+    run: [1283, [1, 5, 9, 13, 17, 21, 25]],
+    jump: [1283, [5, 9, 13, 17]],
+    fall: [1233, [9, 13, 17, 21]],
+    attack: [1261, [1, 5, 8, 12, 16, 20, 23]],
+    special: [1233, [13, 17, 21]],
+    hurt: [1261, [5, 12, 23]],
+  },
+  hank: {
+    idle: [2800, [1, 2, 4, 8, 12]],
+    run: [2800, [1, 2, 8, 12, 16]],
+    jump: [2800, [16, 17, 18, 19]],
+    fall: [2800, [20, 21, 22, 23]],
+    attack: [2800, [3, 4, 5, 8, 34]],
+    special: [2800, [12, 16, 20, 21]],
+    hurt: [2800, [30]],
   },
 };
 
 const ASSET_URLS = {
   school: new URL("../decompiled/sprites/DefineSprite_254_bg6/1.png", import.meta.url),
   schoolForeground: new URL("../decompiled/sprites/DefineSprite_253_schoolFG/1.png", import.meta.url),
+  projectile: new URL("../decompiled/sprites/DefineSprite_164_fastBullet/1.png", import.meta.url),
   jump: new URL("../decompiled/sounds/53_jumpSound.mp3", import.meta.url),
   hit: new URL("../decompiled/sounds/57_hit3.mp3", import.meta.url),
   ko: new URL("../decompiled/sounds/68_deathPico.mp3", import.meta.url),
+};
+
+const HIT_SPARK_FRAMES = [1, 3, 5, 7, 9, 11, 13, 15, 17];
+const MUZZLE_FLASH_FRAMES = [1, 5, 9, 13, 17, 20];
+const SPRITE_FOLDERS = {
+  4708: "DefineSprite_4708_shotgunFlare",
+  4755: "DefineSprite_4755_redSparks",
 };
 
 function loadImage(url) {
@@ -41,7 +70,7 @@ function loadImage(url) {
   return image.decode().then(() => image);
 }
 
-function prepareSprite(source, removeRedBackdrop = false) {
+function prepareSprite(source, assetName = "asset") {
   const sourceCanvas = document.createElement("canvas");
   sourceCanvas.width = source.naturalWidth;
   sourceCanvas.height = source.naturalHeight;
@@ -57,13 +86,6 @@ function prepareSprite(source, removeRedBackdrop = false) {
   for (let y = 0; y < sourceCanvas.height; y += 1) {
     for (let x = 0; x < sourceCanvas.width; x += 1) {
       const offset = (y * sourceCanvas.width + x) * 4;
-      const red = pixels.data[offset];
-      const green = pixels.data[offset + 1];
-      const blue = pixels.data[offset + 2];
-
-      if (removeRedBackdrop && (y >= 279 || (red > 150 && green < 115 && Math.abs(green - blue) < 22))) {
-        pixels.data[offset + 3] = 0;
-      }
 
       if (pixels.data[offset + 3] > 16) {
         left = Math.min(left, x);
@@ -75,7 +97,7 @@ function prepareSprite(source, removeRedBackdrop = false) {
   }
 
   if (right < left || bottom < top) {
-    throw new Error("Fighter sprite has no visible pixels.");
+    throw new Error(`Sprite ${assetName} has no visible pixels.`);
   }
 
   sourceContext.putImageData(pixels, 0, 0);
@@ -91,21 +113,52 @@ function prepareSprite(source, removeRedBackdrop = false) {
   return sprite;
 }
 
+function loadSpriteFrame(spriteId, frame) {
+  const folder = SPRITE_FOLDERS[spriteId] ?? `DefineSprite_${spriteId}`;
+  const url = new URL(`../decompiled/sprites/${folder}/${frame}.png`, import.meta.url);
+  return loadImage(url).then((image) => prepareSprite(image, `${folder}/${frame}.png`));
+}
+
+async function loadAnimationSet(animations) {
+  const cache = new Map();
+  const loadCachedFrame = (spriteId, frame) => {
+    const key = `${spriteId}:${frame}`;
+    if (!cache.has(key)) cache.set(key, loadSpriteFrame(spriteId, frame));
+    return cache.get(key);
+  };
+
+  return Object.fromEntries(
+    await Promise.all(
+      Object.entries(animations).map(async ([state, [spriteId, frames]]) => [
+        state,
+        await Promise.all(frames.map((frame) => loadCachedFrame(spriteId, frame))),
+      ]),
+    ),
+  );
+}
+
 export async function loadAssets() {
-  const [school, schoolForeground, picoSource, hankSource] = await Promise.all([
+  const [school, schoolForeground, projectileSource, fighters, hitSparks, muzzleFlashes] = await Promise.all([
     loadImage(ASSET_URLS.school),
     loadImage(ASSET_URLS.schoolForeground),
-    loadImage(FIGHTERS.pico.sprite),
-    loadImage(FIGHTERS.hank.sprite),
+    loadImage(ASSET_URLS.projectile),
+    Promise.all(
+      Object.entries(FIGHTER_ANIMATIONS).map(async ([fighter, animations]) => [
+        fighter,
+        await loadAnimationSet(animations),
+      ]),
+    ).then(Object.fromEntries),
+    Promise.all(HIT_SPARK_FRAMES.map((frame) => loadSpriteFrame(4755, frame))),
+    Promise.all(MUZZLE_FLASH_FRAMES.map((frame) => loadSpriteFrame(4708, frame))),
   ]);
 
   return {
     school,
     schoolForeground,
-    fighters: {
-      pico: prepareSprite(picoSource, true),
-      hank: prepareSprite(hankSource),
-    },
+    fighters,
+    projectile: prepareSprite(projectileSource),
+    muzzleFlashes,
+    hitSparks,
     sounds: {
       jump: ASSET_URLS.jump.href,
       hit: ASSET_URLS.hit.href,
