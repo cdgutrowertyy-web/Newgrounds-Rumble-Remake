@@ -115,24 +115,20 @@ export class Game {
 
     if (controls.special && fighter.specialCooldown <= 0) {
       fighter.attackType = "special";
-      fighter.attackTimer = fighter.definition.specialKind === "projectile" ? 9 : 22;
+      fighter.attackTimer = 10;
       fighter.specialCooldown = 115;
       fighter.attackHit = false;
       fighter.attackFacing = fighter.facing;
 
-      if (fighter.definition.specialKind === "projectile") {
-        this.projectiles.push({
-          owner: fighter,
-          x: fighter.x + fighter.facing * 28,
-          y: fighter.y - 47,
-          vx: fighter.facing * 12,
-          life: 75,
-          damage: fighter.definition.specialDamage,
-          force: fighter.definition.specialForce,
-        });
-      } else {
-        fighter.vx = fighter.facing * 9;
-      }
+      this.projectiles.push({
+        owner: fighter,
+        x: fighter.x + fighter.facing * 30,
+        y: fighter.y - 48,
+        vx: fighter.facing * fighter.definition.specialSpeed,
+        life: 75,
+        damage: fighter.definition.specialDamage,
+        force: fighter.definition.specialForce,
+      });
     }
   }
 
