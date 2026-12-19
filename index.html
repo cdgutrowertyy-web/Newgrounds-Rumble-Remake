@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#11131b">
+    <link rel="icon" href="data:,">
+    <title>Newgrounds Rumble — Pico vs Hank</title>
+    <link rel="stylesheet" href="./src/style.css">
+  </head>
+  <body>
+    <main id="game-shell" aria-label="Newgrounds Rumble: Pico против Hank">
+      <canvas id="arena" aria-label="Арена Pico's School"></canvas>
+
+      <button id="fullscreen" class="utility-button" type="button" aria-label="Полноэкранный режим" title="Полноэкранный режим">⛶</button>
+      <button id="restart" class="utility-button restart-button" type="button" aria-label="Начать бой заново" title="Начать заново">↻</button>
+
+      <section class="touch-controls" aria-label="Сенсорное управление">
+        <div class="movement-pad">
+          <button type="button" data-control="left" aria-label="Влево">◀</button>
+          <button type="button" data-control="right" aria-label="Вправо">▶</button>
+        </div>
+        <div class="action-pad">
+          <button type="button" data-control="jump" class="jump-button" aria-label="Прыжок">ПРЫЖОК</button>
+          <button type="button" data-control="attack" class="attack-button" aria-label="Обычная атака">УДАР</button>
+          <button type="button" data-control="special" class="special-button" aria-label="Спецприём">СПЕЦ</button>
+        </div>
+      </section>
+
+      <p id="load-status" class="load-status" role="status" aria-live="polite">Загрузка арены…</p>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
